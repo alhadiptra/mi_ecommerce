@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>User Management</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        .card {
+            background: white;
+            padding: 20px;
+            margin-bottom: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+        }
+        .form-group {
+            margin-bottom: 15px;
+        }
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+        }
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            box-sizing: border-box;
+        }
+        button {
+            background: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        button:hover {
+            background: #0056b3;
+        }
+        .error {
+            color: red;
+            font-size: 12px;
+            margin-top: 5px;
+            display: none;
+        }
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 10px;
+        }
+        th, td {
+            padding: 10px;
+            text-align: left;
+            border-bottom: 1px solid #ddd;
+        }
+        th {
+            background: #f8f9fa;
+        }
+        .success {
+            background: #d4edda;
+            color: #155724;
+            padding: 10px;
+            border-radius: 4px;
+            margin-bottom: 15px;
+            display: none;
+        }
+        .badge {
+            padding: 4px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+        .customer { background: #6c757d; color: white; }
+        .seller { background: #ffc107; color: black; }
+        .admin { background: #dc3545; color: white; }
+    </style>
+</head>
+<body>
+    <h2>User Management</h2>
+    
+    <!-- Form Tambah User -->
+    <div class="card">
+        <h3>Tambah User Baru</h3>
+        <div id="successMessage" class="success"></div>
+        <form id="userForm">
+            <div class="form-group">
+                <label>Nama *</label>
+                <input type="text" id="name" placeholder="Nama lengkap">
+                <div class="error" id="nameError">Nama harus diisi (min 2 karakter)</div>
+            </div>
+            
+            <div class="form-group">
+                <label>Email *</label>
+                <input type="email" id="email" placeholder="email@contoh.com">
+                <div class="error" id="emailError">Email sudah terdaftar</div>
+            </div>
+            
+            <div class="form-group">
+                <label>Role *</label>
+                <select id="role">
+                    <option value="">Pilih Role</option>
+                    <option value="customer">Customer</option>
+                    <option value="seller">Seller</option>
+                    <option value="admin">Admin</option>
+                </select>
+                <div class="error" id="roleError">Pilih role</div>
+            </div>
+            
+            <button type="submit">Tambah User</button>
+        </form>
+    </div>
+
+    <!-- Daftar Users -->
+    <div class="card">
+        <h3>Daftar Users</h3>
+        <table id="usersTable">
+            <thead>
+                <tr>
+                    <th>ID</th>
+                    <th>Nama</th>
+                    <th>Email</th>
+                    <th>Role</th>
+                </tr>
+            </thead>
+            <tbody>
+                <!-- Data akan diisi JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <script>
+        // Data contoh
+        let users = [
+        ];
+
+        // Tampilkan data awal
+        renderUsers();
+
+        // Handle form submit
+        document.getElementById('userForm').addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const name = document.getElementById('name').value.trim();
+            const email = document.getElementById('email').value.trim();
+            const role = document.getElementById('role').value;
+            
+            // Reset error
+            hideErrors();
+            
+            // Validasi
+            let valid = true;
+            
+            if (name.length < 2) {
+                showError('nameError', 'Nama harus diisi (min 2 karakter)');
+                valid = false;
+            }
+            
+            if (!isValidEmail(email)) {
+                showError('emailError', 'Format email tidak valid');
+                valid = false;
+            } else if (isEmailExists(email)) {
+                showError('emailError', 'Email sudah terdaftar');
+                valid = false;
+            }
+            
+            if (!role) {
+                showError('roleError', 'Pilih role user');
+                valid = false;
+            }
+            
+            if (valid) {
+                // Tambah user baru
+                const newUser = {
+                    id: users.length + 1,
+                    name: name,
+                    email: email,
+                    role: role
+                };
+                
+                users.push(newUser);
+                renderUsers();
+                
+                // Tampilkan pesan sukses
+                showSuccess('User berhasil ditambahkan!');
+                
+                // Reset form
+                document.getElementById('userForm').reset();
+            }
+        });
+
+        // Fungsi bantuan
+        function renderUsers() {
+            const tbody = document.querySelector('#usersTable tbody');
+            tbody.innerHTML = '';
+            
+            users.forEach(user => {
+                const row = document.createElement('tr');
+                row.innerHTML = `
+                    <td>${user.id}</td>
+                    <td>${user.name}</td>
+                    <td>${user.email}</td>
+                    <td><span class="badge ${user.role}">${user.role}</span></td>
+                `;
+                tbody.appendChild(row);
+            });
+        }
+
+        function isValidEmail(email) {
+            return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+        }
+
+        function isEmailExists(email) {
+            return users.some(user => user.email.toLowerCase() === email.toLowerCase());
+        }
+
+        function showError(id, message) {
+            const element = document.getElementById(id);
+            element.textContent = message;
+            element.style.display = 'block';
+        }
+
+        function hideErrors() {
+            document.querySelectorAll('.error').forEach(el => {
+                el.style.display = 'none';
+            });
+        }
+
+        function showSuccess(message) {
+            const element = document.getElementById('successMessage');
+            element.textContent = message;
+            element.style.display = 'block';
+            setTimeout(() => {
+                element.style.display = 'none';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>

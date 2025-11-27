@@ -1,0 +1,186 @@
+version: '3.8'
+
+services:
+  main-app:
+    build:
+      context: ./main-app
+      dockerfile: Dockerfile
+    ports:
+      - 3005:3005
+    depends_on:
+      - product-service
+      - cart-service
+      - review-service
+      - user-service
+    environment:
+      - HOSTNAME=main-app
+
+  # -------------------------------
+  # PRODUCT SERVICE
+  # -------------------------------
+  product-service:
+    build:
+      context: ./product-service
+      dockerfile: Dockerfile
+    ports:
+      - 3000:3000
+    environment:
+      - DB_HOST=product-db
+      - DB_USER=root
+      - DB_PASSWORD=root
+      - DB_NAME=productdb
+    depends_on:
+      - product-db
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "--host=product-db", "--user=root", "--password=root"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  product-db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      - MYSQL_ROOT_PASSWORD=root
+      - MYSQL_DATABASE=productdb
+    volumes:
+      - product-db-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h","localhost", "-u", "root", "-proot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  # -------------------------------
+  # CART SERVICE (PHP + PostgreSQL)
+  # -------------------------------
+  cart-service:
+    build:
+      context: ./cart-service
+      dockerfile: Dockerfile
+    ports:
+      - "3002:3002"
+    environment:
+      - DB_HOST=cart-db
+      - DB_USER=postgres
+      - DB_PASSWORD=Dev@root23
+      - DB_NAME=cartdb
+      - APP_ENV=docker
+    depends_on:
+      - cart-db
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host=cart-db", "--username=postgres", "--dbname=cartdb"]
+      interval: 10s
+      retries: 5
+      start_period: 30s
+      timeout: 5s
+    command: bash -c "sleep 10 && php artisan migrate && php -S 0.0.0.0:3002 -t public"
+
+  cart-db:
+    image: postgres:13
+    restart: always
+    environment:
+      POSTGRES_USER: postgres  
+      POSTGRES_PASSWORD: Dev@root23
+      POSTGRES_DB: cartdb
+    ports:
+      - "5433:5432"
+    volumes:
+      - cart-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "--host=cart-db", "--username=postgres", "--dbname=cartdb"]
+      interval: 10s
+      retries: 5
+      start_period: 30s
+      timeout: 5s
+
+  # -------------------------------
+  # REVIEW SERVICE (MongoDB)
+  # -------------------------------
+  review-service:
+    build:
+      context: ./review-service 
+      dockerfile: Dockerfile
+    ports:
+      - "3003:3003"
+    environment:
+      - MONGO_USER=root
+      - MONGO_PASSWORD=Dev@root23
+      - MONGO_HOST=review-db
+    depends_on:
+      - review-db
+    healthcheck:
+      test: ["CMD", "mongo", "--eval", "db.stats()"]
+      interval: 10s
+      retries: 5
+      start_period: 30s
+      timeout: 5s
+
+  review-db:
+    image: mongo:6.0
+    container_name: review-db
+    ports:
+      - "27017:27017"
+    environment:
+      MONGO_INITDB_ROOT_USERNAME: root
+      MONGO_INITDB_ROOT_PASSWORD: Dev@root23
+    volumes:
+      - review-db-data:/data/db
+
+  # -------------------------------
+  # USER SERVICE (PostgreSQL)
+  # -------------------------------
+  user-db:
+    image: postgres:15-alpine
+    environment:
+      POSTGRES_DB: userdb
+      POSTGRES_USER: user
+      POSTGRES_PASSWORD: password
+    ports:
+      - "5432:5432"
+    volumes:
+      - user-db-data:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U user -d userdb"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  user-service:
+    build:
+      context: ./user-service
+      dockerfile: Dockerfile
+    ports:
+      - "4000:4000"
+    environment:
+      - NODE_ENV=production
+      - DB_HOST=user-db
+      - DB_PORT=5432
+      - DB_NAME=userdb
+      - DB_USER=user
+      - DB_PASSWORD=password
+    depends_on:
+      - user-db
+    volumes:
+      - ./user-service:/app
+      - /app/node_modules
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:4000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+# -------------------------------
+# VOLUMES
+# -------------------------------
+volumes:
+  product-db-data:
+  cart-db-data:
+  review-db-data:
+  user-db-data:
